@@ -1,4 +1,4 @@
-"""Python-native circuit specification API — an alternative to YAML/JSON specs.
+"""Python-native circuit specification API.
 
 Circuits are described as plain Python, with pins exposed as attributes and
 net connections expressed as direct ``connect(...)`` calls::
@@ -160,11 +160,25 @@ class Component:
     with :func:`custom_symbol`. Pins can be accessed by name as attributes
     (``mcu.GPIO13``, ``can.TXD``) or with :meth:`pin` (``j1.pin(1)``,
     ``mcu.pin("3V3")`` for names that are not valid attribute names).
+
+    ``at=(x, y)`` optionally pins an exact position in millimetres
+    (snapped to the 1.27 mm grid); without it the layout engine flows the
+    component into its block column. Later unit rows chain below. For
+    exact block placement use ``Design.block_boxes(...)``; a block with
+    declared ``x``/``y``/``width``/``height`` ignores component reach
+    for its drawn rectangle.
+
+    ``position_type`` selects how ``at`` is interpreted:
+
+    - ``"absolute"`` (default): page millimetre coordinates.
+    - ``"relative"``: relative to the component's own block, i.e.
+      ``(0, 0)`` is the top-left of the own block.
     """
 
     def __init__(self, ref: str, symbol, value: str = "",
                  footprint: str = "", block: str = "", unit: int = 1,
-                 rot: int = 0):
+                 rot: int = 0, at: tuple[float, float] | None = None,
+                 position_type: str = "absolute"):
         if isinstance(symbol, CustomSymbol):
             self.custom: CustomSymbol | None = symbol
             lib_id = symbol.lib_id
@@ -184,6 +198,15 @@ class Component:
         self.block = block
         self.unit = unit
         self.rot = rot
+        # Exact sheet position override (x, y) in mm, or None to let the
+        # layout engine flow the component into its block column. The
+        # model component validates the pair (see core.model.Component).
+        self.at = at
+        if position_type not in ("relative", "absolute"):
+            raise ValueError(
+                f"{ref}: position_type must be 'relative' or 'absolute', "
+                f"got {position_type!r}")
+        self.position_type = position_type
         self._pin_index: dict[str, str] | None = None
 
     # -- pin access ----------------------------------------------------
@@ -254,6 +277,8 @@ class Component:
             block=self.block,
             unit=self.unit,
             rot=self.rot,
+            at=self.at,
+            position_type=self.position_type,
         )
 
 
@@ -306,6 +331,8 @@ class Design:
         # engine, so they track the computed geometry).
         self.block_frames = False
         self.block_headings: dict[str, str] = {}
+        # Per-block outline overrides, see block_boxes().
+        self.block_box_overrides: dict[str, dict] = {}
         global _active_design
         _active_design = self
 
@@ -362,6 +389,48 @@ class Design:
         self.block_frames = True
         return self
 
+    def block_boxes(self, boxes: dict[str, dict]) -> "Design":
+        """Override the outline frames per functional block.
+
+        ``boxes`` maps a block name to its frame geometry:
+        ``{"power": {"width": 38.1, "height": 68.58,
+        "x": 44.45, "y": 49.53}, ...}`` — ``width``/``height`` are the
+        frame size and ``x``/``y`` the frame's top-left corner, all in
+        sheet mm. All four keys are required. The declared rectangle is
+        exact: ``x``/``y``/``width``/``height`` are the only truth for
+        that block's drawn frame. It is not clamped against previous
+        blocks, not grown past declared edges for placed content, label
+        room, per-unit rows, second part columns, or heading text, and
+        it does not shift later blocks. ``x``/``y`` position the block
+        frame, not individual components; use ``Component(at=...)`` for
+        exact component placement. Blocks absent from the mapping keep
+        the layout's fully computed frame.
+        """
+        if not isinstance(boxes, dict):
+            raise TypeError("block_boxes(): boxes must be a dict of "
+                            "block name -> override dict")
+        for name, spec in boxes.items():
+            if not isinstance(spec, dict):
+                raise TypeError(f"block_boxes(): override for block "
+                                f"'{name}' must be a dict")
+            missing = {"width", "height", "x", "y"} - set(spec)
+            if missing:
+                raise ValueError(
+                    f"block_boxes(): override for block '{name}' is "
+                    f"missing {sorted(missing)} (needs width, height, "
+                    f"x, y)")
+            for key, value in spec.items():
+                if not isinstance(value, (int, float)) or isinstance(value, bool):
+                    raise TypeError(
+                        f"block_boxes(): '{key}' of block '{name}' must "
+                        f"be a number, got {value!r}")
+        self.block_box_overrides = {
+            name: {key: float(spec[key])
+                   for key in ("width", "height", "x", "y")}
+            for name, spec in boxes.items()
+        }
+        return self
+
     def component(self, ref: str) -> Component:
         found = next((c for c in self.components if c.ref == ref), None)
         if found is None:
@@ -416,7 +485,7 @@ class Design:
     # -- output --------------------------------------------------------
 
     def to_circuit(self) -> Circuit:
-        """Cast to the pipeline's internal model (same model as YAML specs)."""
+        """Cast to the pipeline's internal model."""
         paper = {"size": self.paper, "orientation": self.orientation}
         if self.width is not None or self.height is not None:
             paper["width"] = self.width
@@ -436,6 +505,10 @@ class Design:
         circuit.graphic_texts = list(self.graphic_texts)
         circuit.block_frames = self.block_frames
         circuit.block_headings = dict(self.block_headings)
+        circuit.block_boxes = {
+            name: dict(spec)
+            for name, spec in self.block_box_overrides.items()
+        }
 
         named: dict[str, Net] = {}
         auto = 0

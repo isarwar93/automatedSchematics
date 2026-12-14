@@ -1,22 +1,19 @@
-"""Command line interface: ties the pipeline together.
+"""Pipeline driver: ties the pipeline together for one circuit.
 
-Usage:
-    python -m kicadgen generate <spec.yaml> [-o out.kicad_sch] [--export] [--no-validate]
+Generation is Python-only: project specs build a
+:class:`kicadgen.api.Design` and call ``Design.generate()``, which lands
+here (:func:`generate_circuit`).
 """
 
 from __future__ import annotations
 
-import argparse
-import json
 import os
 import sys
 
-from kicadgen.symbols.custom import inline_symbols
 from kicadgen.drawing.layout import place
-from kicadgen.core.model import circuit_from_dict
+from kicadgen.core.model import Circuit
 from kicadgen.symbols.resolve import SymbolDef, SymbolResolver
 from kicadgen.export.validate import (
-    ValidationError,
     check_kicad_cli,
     export_netlist,
     export_svg,
@@ -32,37 +29,6 @@ from kicadgen.drawing.writer import (
     write_project_file,
     write_schematic,
 )
-
-
-def load_spec(path: str) -> dict:
-    with open(path, "r", encoding="utf-8") as fh:
-        text = fh.read()
-    if path.endswith((".yaml", ".yml")):
-        try:
-            import yaml  # type: ignore
-        except ImportError:
-            raise SystemExit(
-                "PyYAML is required for YAML specs: pip install pyyaml"
-            )
-        data = yaml.safe_load(text)
-    else:
-        data = json.loads(text)
-    if not isinstance(data, dict):
-        raise SystemExit(f"{path}: specification must be a mapping")
-    return data
-
-
-def generate(spec_path: str, output: str, export: bool = False) -> int:
-    data = load_spec(spec_path)
-    try:
-        circuit = circuit_from_dict(data)
-    except ValueError as exc:
-        print(f"error: {spec_path}: {exc}", file=sys.stderr)
-        return 1
-    return generate_circuit(
-        circuit, output, export=export,
-        inline_defs=list(inline_symbols(data).values()),
-    )
 
 
 def generate_circuit(
@@ -98,11 +64,19 @@ def generate_circuit(
 
     errors: list[str] = []
     warnings: list[str] = []
+    # Nets that join a hierarchical sub-sheet by name: one pin on the
+    # parent is completed through the sheet pin, so no dangling.
+    parent_sheet_nets = {
+        name for spec in sheets for name, _d in spec.pins
+    } if sheets else None
     for circuit_i, resolved_i in (
             [(circuit, resolved)]
             + [(s.circuit, r) for s, r in zip(sheets, sheet_resolved, strict=True)]
     ):
-        spec_errors, spec_warnings = validate_spec(circuit_i, resolved_i)
+        spec_errors, spec_warnings = validate_spec(
+            circuit_i, resolved_i,
+            sheet_net_names=parent_sheet_nets if circuit_i is circuit
+            else None)
         errors.extend(spec_errors)
         warnings.extend(spec_warnings)
     for warning in warnings:
@@ -173,31 +147,3 @@ def generate_circuit(
         if count:
             return 2
     return 0
-
-
-def main(argv: list[str] | None = None) -> int:
-    parser = argparse.ArgumentParser(
-        prog="kicadgen",
-        description="Generate and validate a KiCad schematic from a YAML/JSON spec.",
-    )
-    sub = parser.add_subparsers(dest="command", required=True)
-
-    gen = sub.add_parser("generate", help="generate output/design.kicad_sch from a spec")
-    gen.add_argument("spec", help="YAML or JSON circuit specification")
-    gen.add_argument("-o", "--output", default="output/design.kicad_sch")
-    gen.add_argument("--export", action="store_true",
-                     help="run ERC, netlist and SVG export afterwards")
-
-    args = parser.parse_args(argv)
-    if args.command == "generate":
-        os.makedirs(os.path.dirname(os.path.abspath(args.output)) or ".", exist_ok=True)
-        try:
-            return generate(args.spec, args.output, export=args.export)
-        except ValidationError as exc:
-            print(f"error: {exc}", file=sys.stderr)
-            return 1
-    return 0
-
-
-if __name__ == "__main__":
-    raise SystemExit(main())

@@ -18,21 +18,21 @@ from kicadgen.core.model import Circuit
 from kicadgen.symbols.resolve import SymbolDef
 
 
-class ValidationError(Exception):
-    """Raised only for fatal spec problems; warnings do not abort."""
-
-
 # ---------------------------------------------------------------------
 # Level 1: specification
 # ---------------------------------------------------------------------
 
 
 def validate_spec(
-    circuit: Circuit, resolved: dict[str, SymbolDef]
+    circuit: Circuit, resolved: dict[str, SymbolDef],
+    sheet_net_names: set[str] | None = None,
 ) -> tuple[list[str], list[str]]:
     """Return (errors, warnings) for the circuit specification.
 
     ``errors`` must be empty before a schematic is generated.
+    ``sheet_net_names`` lists nets that join a hierarchical sub-sheet by
+    name (parent sheet pins): a single connection to such a net is
+    completed through the sheet pin, so it does not dangle.
     """
     errors: list[str] = []
     warnings: list[str] = []
@@ -80,7 +80,9 @@ def validate_spec(
                 )
         if len(net.connections) == 0:
             warnings.append(f"Net '{net.name}' has no connections")
-        elif len(net.connections) == 1:
+        elif (len(net.connections) == 1
+              and not (sheet_net_names
+                       and net.name in sheet_net_names)):
             warnings.append(f"Net '{net.name}' connects only one pin; it will dangle")
 
     for comp in circuit.components:

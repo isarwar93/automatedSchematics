@@ -37,6 +37,17 @@ class TestDesign(unittest.TestCase):
         self.assertEqual(len(texts), 1)
         self.assertIn("TEST HEADING", str(texts[0]))
 
+    def test_overlapping_dashed_lines_are_drawn_once(self):
+        """Two coincident dashed spec lines emit a single polyline."""
+        d = Design(name="dash-test", paper="A4")
+        d.line(10, 20, 10, 60, style="dash")
+        d.line(10, 20, 10, 60, style="dash")
+        out = os.path.join(self.tmp, "dashes.kicad_sch")
+        d.generate(out)
+        with open(out, encoding="utf-8") as fh:
+            text = fh.read()
+        self.assertEqual(text.count("(type dash)"), 1)
+
     def test_mark_blocks_in_marking(self):
         d = Design(name="frames", paper="A4")
         d.mark_blocks({"power": "SUPPLY"})
@@ -45,6 +56,51 @@ class TestDesign(unittest.TestCase):
         circuit = d.to_circuit()
         self.assertTrue(circuit.block_frames)
         self.assertEqual(circuit.block_headings["power"], "SUPPLY")
+
+    def test_block_boxes_validation(self):
+        d = Design(name="boxes")
+        d.block_boxes({"power": {"width": 38.1, "height": 68.58,
+                                 "x": 44.45, "y": 49.53}})
+        self.assertEqual(
+            d.block_box_overrides["power"]["width"], 38.1)
+        # missing key
+        with self.assertRaises(ValueError):
+            d.block_boxes({"power": {"width": 38.1}})
+        # non-dict override
+        with self.assertRaises(TypeError):
+            d.block_boxes({"power": (38.1, 68.58, 44.45, 49.53)})
+        # non-numeric value
+        with self.assertRaises(TypeError):
+            d.block_boxes({"power": {"width": "38.1", "height": 68.58,
+                                     "x": 44.45, "y": 49.53}})
+        # non-dict mapping
+        with self.assertRaises(TypeError):
+            d.block_boxes([("power", {})])
+        circuit = d.to_circuit()
+        self.assertEqual(circuit.block_boxes["power"]["x"], 44.45)
+
+    def test_validate_spec_sheet_nets_do_not_dangle(self):
+        from kicadgen.core.model import Circuit
+        from kicadgen.export.validate import validate_spec
+        from kicadgen.symbols.resolve import SymbolResolver
+
+        d = Design(name="sheet-nets")
+        r1 = Component(ref="R1", symbol="Device:R")
+        r2 = Component(ref="R2", symbol="Device:R")
+        d.add(r1, r2)
+        d.connect(r1.pin(1), r1.pin(2))      # two pins: no warning anyway
+        d.connect(r2.pin(1), name="PIR_OUT")   # one pin, joins a sheet by name
+        d.connect(r2.pin(2), name="REAL_NET")  # one pin, no sheet: warns
+        circuit = d.to_circuit()
+        resolver = SymbolResolver()
+        resolver.register(d.custom_defs())
+        resolved = {c.ref: resolver.resolve(c.symbol) for c in circuit.components}
+        _errors, warnings = validate_spec(
+            circuit, resolved, sheet_net_names={"PIR_OUT"})
+        dangling = [w for w in warnings if "dangle" in w]
+        self.assertEqual(len(dangling), 1)
+        self.assertIn("REAL_NET", dangling[0])
+        self.assertFalse(any("PIR_OUT" in w for w in warnings))
 
     def test_named_nets_and_pin_lookup(self):
         d = Design(name="nets")
@@ -155,6 +211,21 @@ class TestDesign(unittest.TestCase):
     def test_bad_symbol_id(self):
         with self.assertRaises(ValueError):
             Component(ref="X1", symbol="Device_R")  # missing library nickname
+
+    def test_component_position_type(self):
+        """position_type rides along to the model component; only the two
+        documented values are accepted."""
+        d = Design(name="pos-type")
+        rel = Component(ref="R1", symbol="Device:R",
+                        at=(12.7, 25.4), position_type="relative")
+        plain = Component(ref="R2", symbol="Device:R", at=(12.7, 25.4))
+        d.add(rel, plain)
+        models = {c.ref: c for c in d.to_circuit().components}
+        self.assertEqual(models["R1"].position_type, "relative")
+        self.assertEqual(models["R2"].position_type, "absolute")  # default
+        self.assertEqual(models["R1"].at, (12.7, 25.4))
+        with self.assertRaises(ValueError):
+            Component(ref="R3", symbol="Device:R", position_type="page")
 
 
 if __name__ == "__main__":

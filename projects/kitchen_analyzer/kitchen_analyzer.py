@@ -1,69 +1,4 @@
 """KitchenAnalyzer schematic specification, pure Python.
-
-Source: https://github.com/isarwar93/kitchenAnalyzer
-Design: ESP32 LOLIN32 kitchen monitor with an MQ-2 gas/smoke module, DHT22
-temperature/humidity sensor, PIR motion sensor, 16x2 I2C LCD, and a
-single-cell LiPo battery input.
-
-The LOLIN32 board is not a custom symbol on this sheet: it is represented
-by the "LOLIN32 internal (D32)" hierarchical sub-sheet box. The board
-electronics follow the LOLIN D32 rev 1.0.0 schematic
-(local/sch_d32_v1.0.0.pdf, title "D32", dated 2018-04-08, ESP-WROOM-32);
-they live in the sibling file lolin32_internal.py in this folder, which
-also carries the verified header pin tables (both headers are 1x16P and
-number their pins 1 to 16) and the wire-for-wire PDF verification notes.
-Double clicking the "LOLIN32 internal (D32)" sheet box in KiCad opens the
-child file lolin32_internal.kicad_sch.
-
-The nine signals the kitchen analyzer uses cross the sheet boundary by
-name (sheet pin = parent net = child net): 3V3, GND, VBAT, VBUS, GAS_A0
-(module IO32), DHT22_DATA (IO13), PIR_OUT (IO34), LCD_SDA (IO17),
-LCD_SCL (IO19). Every boundary net exists on this sheet as a labelled
-stub at the module symbol and on the sheet box; KiCad joins them by name.
-
-Module and display symbols (parent sheet):
-
-- The 16x2 LCD is the real KiCad symbol Display_Character:LCD-016N002L
-  (its description reads: LCD 12x2, 8 bit parallel bus, 3V or 5V VDD).
-  Because the firmware drives it over I2C, the PCF8574 I2C backpack is
-  its own custom symbol (pin style mirrors Interface_Expansion:PCF8574T:
-  SCL input, SDA/P0 to P7 bidirectional), and the chain is ESP32 I2C,
-  backpack, then the LCD's parallel bus in 4-bit mode.
-- No DHT22 symbol ships with KiCad, so the DHT22 module symbol mirrors
-  Sensor:DHT11: pin 1 VDD (power_in), pin 2 DATA (bidirectional), pin 3
-  NC (no_connect), pin 4 GND (power_in).
-- No MQ-2 symbol ships with KiCad; the MQ-2 module symbol is modelled on
-  Sensor_Gas:MQ-6's pin style (short pin names, signal pins passive-side,
-  power pins power_in), but keeps the module's actual four wires.
-
-Deliberately unconnected (documented, not forgotten): the MQ-2 DO pin
-(firmware uses the analog output), LCD DB0 to DB3 (4-bit mode uses DB4
-to DB7), LCD VO/A/K and backpack P3 (trim pot and backlight circuitry
-live on the backpack board, VERIFY), and the DHT22 NC pad. The spare
-LOLIN32 header pins float — they were removed together with the U1
-symbol block and are documented on the sub-sheet (lolin32_internal.py)
-together with the onboard LED2 on IO5 and the UNKNOWN firmware
-status-LED GPIO.
-
-ERC notes (parent sheet): the deliberate float above is reported by
-ERC. PWR_FLAG markers on GND, VBAT and VBUS mark where power enters the
-circuit nets. The lib_symbol_issues warnings about the KitchenAnalyzer
-library are expected for a project-namespace library; the child sheet's
-ERC sanctions are documented in lolin32_internal.py. On the parent, VBUS
-carries both PWR_FLAG and the sheet pin output (faithful to reality:
-USB power enters an otherwise unwired rail).
-
-Hardware review items (VERIFY/UNKNOWN, not invented): MQ-2 heater and
-output levels on a 3V3 rail, LCD and backpack supplied at 3.3 V (the
-LCD tolerates 3 V VDD per the KiCad symbol description; most I2C
-backpacks want 5 V), DHT22 DATA pull-up, PIR supply taken from VBAT
-(battery, 3.0 to 4.2 V, because no 5V pin exists on the header) and the
-PIR OUT high level feeding IO34 (not 5 V tolerant, input only), the
-firmware status-LED GPIO, and the battery connector wiring. Both BT1
-(parent sheet, the off-board battery source for the analyzer) and P1
-(child sheet, the board's own PH-2-W0 connector) sit on VBAT: the first
-represents the user's battery, the second the board's wiring.
-
 Run:
     python3 scripts/refresh_py_to_sch.py kitchen_analyzer --export
 """
@@ -74,7 +9,9 @@ from lolin32_internal import design as lolin32_internal_sheet
 
 design = Design(
     name="KitchenAnalyzer",
-    paper="A3",
+    paper="A4",
+    height=160,
+    width=240,
     orientation="landscape",
     revision="DRAFT-2",
 )
@@ -88,6 +25,24 @@ design.mark_blocks({
     "climate_sensor": "CLIMATE",
     "motion_sensor": "MOTION",
     "display": "DISPLAY",
+    "lolin32_internal_sheet":"Sub-block"
+})
+
+# Outline overrides per block: declared frame geometry (width, height
+# and top-left corner, in sheet mm). Most values match the layout's
+# computed frames. A declared box is exact: x/y/width/height are the only
+# truth for the drawn block frame; it is not clamped, grown for content,
+# heading text, or component at= overrides, and it does not shift later
+# blocks. All four keys are required per block; blocks left out keep
+# their computed frame. The first block, power, is pinned to sheet
+# top-left (0, 0) so the generated project starts at the sheet origin.
+design.block_boxes({
+    "power":          {"width": 40, "height": 90, "x": 20, "y": 20},
+    "display":        {"width": 96, "height": 60, "x": 60, "y": 20},
+    "motion_sensor":  {"width": 54, "height": 30, "x": 60, "y": 80},
+    "gas_sensor":     {"width": 54, "height": 30, "x": 114, "y": 80},
+    "climate_sensor": {"width": 54, "height": 30, "x": 168, "y": 80},
+    "lolin32_internal_sheet":        {"width": 66, "height": 60, "x": 156, "y": 20},
 })
 
 # ----------------------------------------------------------------------
@@ -178,8 +133,15 @@ battery = Component(
 )
 
 gas = Component(ref="J1", symbol=MQ2, value="MQ-2 gas sensor module",
-                block="gas_sensor")
+                block="gas_sensor", at=(135, 97))
 
+# at=(x, y) pins an exact component position (mm, snapped to the grid):
+# the DHT22 connector draws one row lower. climate_sensor's block frame
+# comes only from its block_boxes x/y/width/height; component at= does
+# not grow it. The x keeps the connector's natural column spot so its
+# left labels stay flush with the component.
+# climate = Component(ref="J2", symbol=DHT22, value="DHT22",
+#                     block="climate_sensor", at=(148.59, 78.74))
 climate = Component(ref="J2", symbol=DHT22, value="DHT22",
                     block="climate_sensor")
 
@@ -187,7 +149,7 @@ motion = Component(ref="J3", symbol=PIR, value="PIR motion sensor",
                    block="motion_sensor")
 
 display = Component(ref="J4", symbol=LCD,
-                    value="16x2 character LCD, 4-bit bus", block="display")
+                    value="16x2 character LCD, 4-bit bus", block="display",at=(85, 50))
 
 backpack = Component(ref="J5", symbol=LCD_BACKPACK,
                      value="PCF8574 I2C backpack, address 0x27",

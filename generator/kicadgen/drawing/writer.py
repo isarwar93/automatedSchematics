@@ -23,7 +23,8 @@ from dataclasses import dataclass, field
 
 from kicadgen.core import sexpr
 from kicadgen.core.sexpr import Q
-from .layout import LayoutResult, Placement, Routing, snap
+from .layout import (LayoutResult, Placement, Routing, field_offsets,
+                     merge_overlapping_dashes, snap)
 from kicadgen.core.model import Circuit, GraphicLine, GraphicText
 from kicadgen.symbols.resolve import SymbolDef
 
@@ -167,14 +168,16 @@ class SchematicWriter:
             sch.append(self._label(text, pos, rot, justify, shape))
 
         # Sheet annotations: layout-computed block frames (separator lines
-        # + headings) plus the spec-declared lines and texts.
-        for item in self.layout.decorations:
+        # + headings) plus the spec-declared graphics. Dashed lines that
+        # overlap (a frame edge shared by two adjacent frames, or a spec
+        # line drawn on top of one) are merged and stroked once.
+        graphics = merge_overlapping_dashes(
+            list(self.layout.decorations) + list(self.circuit.graphic_lines))
+        for item in graphics:
             if isinstance(item, GraphicLine):
                 sch.append(self._graphic_line(item))
             else:
                 sch.append(self._graphic_text(item))
-        for line_ in self.circuit.graphic_lines:
-            sch.append(self._graphic_line(line_))
         for text_ in self.circuit.graphic_texts:
             sch.append(self._graphic_text(text_))
 
@@ -225,19 +228,23 @@ class SchematicWriter:
         node.append(N("dnp", "no"))
         node.append(N("uuid", Q(new_uuid())))
 
-        component = self.circuit.component(placement.ref)
+        # The value/footprint come from the spec's component; the unit
+        # rows of a multi-unit symbol share it (their placement key
+        # carries a "#<unit>" suffix the model does not know).
+        component = self.circuit.component(placement.ref.split("#", 1)[0])
         value = component.value if component and component.value else definition.lib_id.split(":", 1)[1]
         footprint = component.footprint if component else ""
 
-        # Field positions: clear of the symbol body, angle keeps text upright.
-        extent = self._vertical_extent(definition)
+        # Field positions come from the layout engine's field_offsets():
+        # one FIELD_GAP beyond the symbol's own graphical edge (pins and
+        # body), reference opposite the value, so the text never sits on
+        # the body or a neighbouring label. The angle keeps text upright.
+        ref_off, val_off = field_offsets(definition, placement.rot)
         ref_angle, val_angle = self._field_angles(placement.rot)
-        if placement.rot in (90, 270):
-            ref_at = (snap(placement.x - extent - 5.08), snap(placement.y))
-            val_at = (snap(placement.x + extent + 5.08), snap(placement.y))
-        else:
-            ref_at = (snap(placement.x), snap(placement.y - extent - 5.08))
-            val_at = (snap(placement.x), snap(placement.y + extent + 5.08))
+        ref_at = (snap(placement.x + ref_off[0]),
+                  snap(placement.y + ref_off[1]))
+        val_at = (snap(placement.x + val_off[0]),
+                  snap(placement.y + val_off[1]))
         node.append(self._symbol_field("Reference", placement.ref, ref_at, ref_angle, False))
         node.append(self._symbol_field("Value", value, val_at, val_angle, False))
         node.append(self._symbol_field("Footprint", footprint, (placement.x, placement.y), 0, True))
@@ -257,11 +264,6 @@ class SchematicWriter:
         )
         node.append(instances)
         return node
-
-    @staticmethod
-    def _vertical_extent(definition: SymbolDef) -> float:
-        ys = [abs(p.y) for p in definition.pins.values()]
-        return max(ys) if ys else 5.08
 
     @staticmethod
     def _field_angles(rot: int) -> tuple[int, int]:
@@ -346,20 +348,30 @@ class SchematicWriter:
             "stroke", N("width", 0.254), N("type", "solid")))
         node.append(N("fill", N("color", "0", "0", "0", "0.0000")))
         node.append(N("uuid", Q(box.uuid)))
-        # Sheet name centred above the box, file name centred below it:
-        # no left/right justify token means centred horizontally in KiCad.
+        # Sheet name centred above the box, no left/right justify token
+        # means centred horizontally in KiCad.
         node.append(Nq(
             "property", "Sheetname", box.title,
             N("at", round(box.x + box.w / 2, 4), round(box.y - 1.27, 4), 0),
             N("effects", N("font", Nq("size", 1.905, 1.905)),
               N("justify", "bottom")),
         ))
+        # File name: kicadgen places it explicitly. Default is centred
+        # just below the box; when block frames are drawn the layout
+        # engine sets ``file_pos`` so the name sits inside the frame, on
+        # the heading line just after the block heading, left-justified
+        # and vertically centred like the heading.
+        if box.file_pos is not None:
+            file_x, file_y = box.file_pos
+            file_justify = ("left",)
+        else:
+            file_x, file_y = box.x + box.w / 2, box.y + box.h + 0.762
+            file_justify = ("top",)
         node.append(Nq(
             "property", "Sheetfile", box.filename,
-            N("at", round(box.x + box.w / 2, 4),
-              round(box.y + box.h + 0.762, 4), 0),
+            N("at", round(file_x, 4), round(file_y, 4), 0),
             N("effects", N("font", Nq("size", 1.27, 1.27)),
-              N("justify", "top")),
+              N("justify", *file_justify)),
         ))
         for name, direction, pos, side in box.pins:
             # Edge encoding follows the KiCad demos: left-edge pins carry

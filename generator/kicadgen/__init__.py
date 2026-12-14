@@ -1,7 +1,7 @@
 """kicadgen - Python-based KiCad schematic generator.
 
-Converts a YAML/JSON *or pure-Python* circuit specification into a native,
-editable ``.kicad_sch`` file, then validates it with ``kicad-cli``.
+Converts a pure-Python circuit specification into a native, editable
+``.kicad_sch`` file, then validates it with ``kicad-cli``.
 
 Pipeline (one folder per context under the package):
 
@@ -10,7 +10,7 @@ Pipeline (one folder per context under the package):
          -> drawing (drawing/layout.py)
          -> writer  (drawing/writer.py)
          -> checks  (export/validate.py)
-    driven by cli.py, exposed to project specs via api.py
+    driven by cli.py's generate_circuit, exposed via api.py
 
 Python API::
 

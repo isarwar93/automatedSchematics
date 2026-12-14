@@ -9,7 +9,11 @@ attached. Reconstruction rules per element:
 
 - symbol instance            -> ``Component(ref=..., symbol=..., ...)``;
   the lib_id, origin ``at``, rotation, unit and the displayed
-  ``Value``/``Footprint`` properties are all in the instance;
+  ``Value``/``Footprint`` properties are all in the instance. A
+  multi-unit symbol is stored as one instance per unit sharing the
+  Reference (``(unit N)`` selects the half); instances that share a ref
+  merge back into the single ``Component`` the forward pass expands into
+  its unit rows;
 - a lib id the installed KiCad libraries do not resolve (the project's
   board/breakout symbols) is declared again with
   ``custom_symbol(...) + pin(...)``, decoded from the embedded
@@ -36,7 +40,12 @@ attached. Reconstruction rules per element:
 Documented fidelity losses: hand-written comments/docstrings, the original
 statement order (only net order is preserved, via label order), the
 original spec-level sheet-pin terms (``power_in``/``power_out`` are stored
-as KiCad directions ``input``/``output``), and the original block names.
+as KiCad directions ``input``/``output``), the original block names, per-unit
+rotation/origin differences of a merged multi-unit part (the merged
+component keeps the first instance's rotation; the layout engine
+re-places every unit row anyway), and explicit ``at=(x, y)`` position
+overrides, ``position_type`` included (a rebuilt spec re-derives every
+position from the block flow).
 """
 
 from __future__ import annotations
@@ -400,6 +409,8 @@ class _Reconstructor:
         for comp in parsed.components:
             definition = self.definition(comp.lib_id)
             for number, pin_obj in definition.pins.items():
+                if pin_obj.unit not in (0, comp.unit):
+                    continue      # another unit's pin: not on this instance
                 x, y = pin_projected(definition, pin_obj,
                                      comp.x, comp.y, comp.rot)
                 # Co-located pads (an ESP32 module carries four GND pads at
@@ -543,15 +554,31 @@ def build_spec(parsed: Parsed,
             custom_vars[comp.lib_id] = _var(decl.name)
             spec.customs.append(decl)
 
+    # One ComponentDecl per reference. KiCad stores a multi-unit symbol
+    # as one instance per unit sharing the Reference ("U5" with
+    # ``(unit 2)`` selecting the second half), while the forward spec
+    # addresses the whole part with a single Component (its unit rows
+    # expand at layout time). Instances that share a ref therefore merge
+    # back into one declaration: any unit-1 instance makes the merged
+    # unit 1 (forward re-expands every unit), and a lone non-1 unit
+    # keeps its number (forward places just that unit).
+    by_ref: dict[str, PlacedComponent] = {}
+    multi: set[str] = set()
     for comp in parsed.components:
+        if comp.ref in by_ref:
+            multi.add(comp.ref)
+            continue
+        by_ref[comp.ref] = comp
+
+    for ref, comp in by_ref.items():
         frame = _frame_of(comp, parsed)
         spec.components.append(ComponentDecl(
-            ref=comp.ref, lib_id=comp.lib_id,
+            ref=ref, lib_id=comp.lib_id,
             symbol_arg=custom_vars.get(comp.lib_id) or f'"{comp.lib_id}"',
             value=comp.value or None,
             footprint=comp.footprint or None,
             block=f"block{frame}" if frame else None,
-            unit=comp.unit, rot=comp.rot,
+            unit=1 if ref in multi else comp.unit, rot=comp.rot,
         ))
 
     spec.nets = recon.nets()

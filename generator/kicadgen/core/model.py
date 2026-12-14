@@ -21,6 +21,32 @@ class Component:
     block: str = ""
     unit: int = 1  # which unit of a multi-unit symbol
     rot: int = 0  # 0 / 90 / 180 / 270 (counter-clockwise)
+    # Optional exact sheet position (x, y) in mm. When set, the layout
+    # engine places this component there instead of flowing it into its
+    # block column; the block frame and the neighbouring flow still wrap
+    # it (see place() and _block_frames()).
+    at: tuple[float, float] | None = None
+    # How ``at`` is interpreted:
+    # - "absolute": ``at`` is in page millimetre coordinates (default).
+    # - "relative": ``at`` is relative to the own block's top-left corner,
+    #   i.e. (0, 0) places the component at the block's top-left.
+    position_type: str = "absolute"
+
+    def __post_init__(self):
+        if self.position_type not in ("relative", "absolute"):
+            raise ValueError(
+                f"Component {self.ref}: position_type must be 'relative' "
+                f"or 'absolute', got {self.position_type!r}")
+        if self.at is not None:
+            if (not isinstance(self.at, (tuple, list))
+                    or len(self.at) != 2
+                    or not all(isinstance(v, (int, float))
+                               and not isinstance(v, bool)
+                               for v in self.at)):
+                raise ValueError(
+                    f"Component {self.ref}: at must be an (x, y) pair of "
+                    f"numbers in sheet mm, got {self.at!r}")
+            self.at = (float(self.at[0]), float(self.at[1]))
 
     def prefix(self) -> str:
         return "".join(ch for ch in self.ref if ch.isalpha())
@@ -89,6 +115,10 @@ class Circuit:
     # headingsoverride the default per-block heading text.
     block_frames: bool = False
     block_headings: dict[str, str] = field(default_factory=dict)
+    # Per-block outline overrides (see Design.block_boxes): block name ->
+    # {"width", "height", "x", "y"} frame geometry in mm. Blocks absent
+    # from the mapping keep the layout's computed frame.
+    block_boxes: dict[str, dict] = field(default_factory=dict)
 
     def component(self, ref: str) -> Component | None:
         return next((c for c in self.components if c.ref == ref), None)
@@ -122,17 +152,15 @@ class SheetSpec:
 
 
 def parse_paper(paper) -> tuple[str, str, float | None, float | None]:
-    """Parse the ``design.paper`` value.
+    """Parse a paper description into ``(name, orientation, width, height)``.
 
-    Accepted forms (the custom width/height win over the named size):
+    Accepted forms (custom width/height win over a named size):
 
-    - ``paper: A4``                                 -> named size, landscape
-    - ``paper: {size: A3, orientation: portrait}``  -> named size
-    - ``paper: {width: 200, height: 200}``          -> custom user size (mm)
-    - ``paper: {size: custom, width: 297, height: 210, orientation: landscape}``
+    - ``"A4"``                          -> named size, landscape
+    - ``{"size": "A3", "orientation": "portrait"}`` -> named size
+    - ``{"width": 200, "height": 200}``  -> custom user size (mm)
 
-    Returns ``(name, orientation, width, height)``; ``width``/``height`` are
-    ``None`` unless a custom size was requested.
+    ``width``/``height`` are ``None`` unless a custom size was requested.
     """
     if isinstance(paper, dict):
         orientation = str(paper.get("orientation") or "landscape")
@@ -148,40 +176,3 @@ def parse_paper(paper) -> tuple[str, str, float | None, float | None]:
             return "User", orientation, w, h
         return str(paper.get("size") or "A4"), orientation, None, None
     return str(paper or "A4"), "landscape", None, None
-
-
-def circuit_from_dict(data: dict) -> Circuit:
-    """Build a :class:`Circuit` from parsed YAML/JSON data."""
-    design_data = data.get("design") or {}
-    paper_name, orientation, width, height = parse_paper(
-        design_data.get("paper", "A4")
-    )
-    design = Design(
-        name=str(design_data.get("name", "design")),
-        paper=paper_name,
-        orientation=orientation,
-        width=width,
-        height=height,
-        revision=str(design_data.get("revision", "") or ""),
-    )
-
-    circuit = Circuit(design=design)
-    for comp in data.get("components", []):
-        circuit.components.append(
-            Component(
-                ref=str(comp["ref"]),
-                symbol=str(comp["symbol"]),
-                value=str(comp.get("value", "")),
-                footprint=str(comp.get("footprint", "") or ""),
-                block=str(comp.get("block", "") or ""),
-                unit=int(comp.get("unit", 1) or 1),
-                rot=int(comp.get("rot", 0) or 0),
-            )
-        )
-    for net in data.get("nets", []):
-        conns = [
-            Connection(component=str(c["component"]), pin=str(c["pin"]))
-            for c in net.get("connections", [])
-        ]
-        circuit.nets.append(Net(name=str(net["name"]), connections=conns))
-    return circuit

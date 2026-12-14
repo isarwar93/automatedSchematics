@@ -1,9 +1,8 @@
-"""Synthesize symbol definitions declared inside a specification.
+"""Synthesize symbol definitions declared in Python.
 
-Some specs (e.g. ``projects/kitchenAnalyzer.yaml``) define board/breakout
-symbols inline via ``symbol_definitions`` plus a
-``libraries.custom_library`` nickname instead of shipping a ``.kicad_sym``
-file. The generator converts those definitions into the same normalized
+Projects declare board/breakout symbols inline with
+:func:`kicadgen.api.custom_symbol` instead of shipping a ``.kicad_sym``
+file. The generator converts those declarations into the same normalized
 :class:`~kicadgen.symbols.SymbolDef` objects the resolver produces for
 installed KiCad libraries, so the rest of the pipeline (layout, validation,
 writing) needs no special cases.
@@ -73,30 +72,15 @@ def _Nq(*items) -> list:
     return node
 
 
-def inline_symbols(data: dict) -> dict[str, SymbolDef]:
-    """Build every ``symbol_definitions`` entry of a parsed spec.
-
-    Returns a mapping of ``lib_id`` -> :class:`SymbolDef`, ready to be
-    registered with the resolver. Returns an empty mapping for specs without
-    inline definitions.
-    """
-    definitions = data.get("symbol_definitions") or []
-    if not definitions:
-        return {}
-    custom = (data.get("libraries") or {}).get("custom_library") or {}
-    nickname = str(custom.get("nickname") or "Custom")
-    return {d.lib_id: d for d in (_build(spec, nickname) for spec in definitions)}
-
-
 def build(spec: dict, nickname: str = "Custom") -> SymbolDef:
-    """Public builder: one ``symbol_definitions``-style dict -> :class:`SymbolDef`."""
+    """Public builder: one symbol-declaration dict -> :class:`SymbolDef`."""
     return _build(spec, nickname)
 
 
 def _build(spec: dict, nickname: str) -> SymbolDef:
     name = str(spec.get("name") or "").strip()
     if not name:
-        raise ValueError("symbol_definitions: every entry needs a 'name'")
+        raise ValueError("custom symbol: every declaration needs a 'name'")
     lib_id = f"{nickname}:{name}"
 
     pin_specs = spec.get("pins") or []

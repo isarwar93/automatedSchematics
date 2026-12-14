@@ -27,8 +27,8 @@ Project specs only describe the circuit; the script drives
   project file — one folder (one KiCad project) per project, keeping the
   schematic, project file, ERC report, netlist and SVG together.
   (Override with `-o` / `--out-dir`.)
-- Exit codes: 0 = clean, 1 = spec/tooling error, 2 = written but ERC
-  violations found with `--export`.
+- Exit codes: 0 = every project written clean; 1 = spec/tooling error,
+  or any project has ERC violations (with `--export`).
 
 ## scripts/refresh_sch_to_py.py
 

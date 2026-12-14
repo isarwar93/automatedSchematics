@@ -45,7 +45,7 @@ class TestRunTests(unittest.TestCase):
         """Dotted case selection: only that case runs."""
         result = run_tool("test_model.TestModel")
         self.assertEqual(result.returncode, 0, result.stderr + result.stdout)
-        self.assertIn("Ran 7 tests", result.stderr)
+        self.assertIn("Ran 8 tests", result.stderr)
 
     def test_unknown_module_fails_with_available_list(self):
         result = run_tool("test_nope")

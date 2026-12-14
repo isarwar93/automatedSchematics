@@ -9,8 +9,9 @@ Responsibilities (per BUILD_PLAN 6):
 6. Return a normalized internal representation (:class:`SymbolDef`).
 
 Prototype scope: ordinary single-unit symbols (resistors, capacitors,
-connectors, and small ICs). Multi-unit symbols are handled generically by
-gathering the pins of every unit; instances only place one unit.
+connectors, and small ICs). Multi-unit symbols resolve with their
+per-pin unit numbers; the layout engine places one instance per unit
+and each instance selects its drawn pins by unit.
 """
 
 from __future__ import annotations
@@ -39,6 +40,7 @@ class Pin:
     y: float
     angle: int  # 0 / 90 / 180 / 270
     etype: str  # passive, input, power_in, ...
+    unit: int = 0  # owning unit (0 = common to every unit)
 
 
 @dataclass
@@ -171,7 +173,7 @@ def _to_def(lib_id: str, subtree: list) -> SymbolDef:
         for pin_sub in sub:
             if not (isinstance(pin_sub, list) and str(pin_sub[0]) == "pin"):
                 continue
-            _add_pin(pins, pin_sub)
+            _add_pin(pins, pin_sub, unit)
 
     units = max(max(unit_numbers, default=1), 1)
 
@@ -186,7 +188,7 @@ def _to_def(lib_id: str, subtree: list) -> SymbolDef:
     )
 
 
-def _add_pin(pins: dict[str, Pin], pin_sub: list) -> None:
+def _add_pin(pins: dict[str, Pin], pin_sub: list, unit: int = 0) -> None:
     at = _child(pin_sub, "at")
     number = _child(pin_sub, "number")
     pname = _child(pin_sub, "name")
@@ -204,6 +206,7 @@ def _add_pin(pins: dict[str, Pin], pin_sub: list) -> None:
         y=py,
         angle=angle,
         etype=etype,
+        unit=unit,
     )
     pins[pin.number] = pin
 
