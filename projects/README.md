@@ -136,7 +136,9 @@ clamped against previous blocks, not grown past declared edges for
 content, labels, a second sub-column, per-unit rows, or heading text,
 and it does not shift later blocks. `x`/`y` position the block frame,
 not individual components; use `Component(at=...)` for exact component
-placement. Blocks left out keep their computed frame.
+placement. When a declared frame is wider than its content, the content
+group is centered horizontally inside it (snapped to the 1.27 mm grid).
+Blocks left out keep their computed frame.
 
 Hierarchical sub-sheets are framed too (whenever
 `mark_blocks`/`block_boxes` are used). The sub-sheet is named by its key

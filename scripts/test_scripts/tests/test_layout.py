@@ -6,7 +6,7 @@ import sys
 import unittest
 
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)),
-                                "..", "generator"))
+                                "..", "..", "..", "generator"))
 
 from kicadgen.symbols.custom import build
 from kicadgen.drawing.layout import (_body_rects, _stub_direction, place,
@@ -578,6 +578,29 @@ class TestBlockBoxes(unittest.TestCase):
         self.assertEqual(xs[0], 20.32)
         self.assertEqual(xs[1], 71.12)
         self.assertGreaterEqual(len(xs), 3)  # beta's left == 71.12 is xs[1]
+
+    def test_override_centers_content_horizontally(self):
+        from kicadgen.drawing import layout as L
+        symbol = _tall_symbol()
+        resolved = {"U1": symbol}
+        circuit = Circuit()
+        circuit.components = [
+            Component(ref="U1", symbol="x:Tall16", block="alpha"),
+        ]
+        circuit.block_frames = True
+        circuit.block_boxes = {
+            "alpha": {"width": 127.0, "height": 63.5,
+                      "x": 20.32, "y": 40.64},
+        }
+        lay = place(circuit, resolved)
+        ext_left, ext_right = L._column_extent(
+            circuit.components, resolved, {})
+        origin = lay.placements["U1"].x
+        content_mid = ((origin - ext_left) + (origin + ext_right)) / 2
+        box_mid = 20.32 + 127.0 / 2
+        # Content sits in the middle of the frame, within half a grid
+        # step (the nearest snap can only land on the 1.27 mm grid).
+        self.assertAlmostEqual(content_mid, box_mid, delta=L.GRID / 2)
 
     def test_unknown_block_name_raises(self):
         circuit, resolved = self._two_block_circuit()

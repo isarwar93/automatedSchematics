@@ -19,9 +19,9 @@ import time
 import unittest
 from collections import Counter
 
-ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), ".."))
+ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", "..", ".."))
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)),
-                                "..", "generator"))
+                                "..", "..", "..", "generator"))
 
 SCRIPT = os.path.join(ROOT, "scripts", "refresh_sch_to_py.py")
 FORWARD = os.path.join(ROOT, "scripts", "refresh_py_to_sch.py")

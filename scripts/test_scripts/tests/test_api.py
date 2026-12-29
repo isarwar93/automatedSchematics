@@ -8,7 +8,7 @@ import tempfile
 import unittest
 
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)),
-                                "..", "generator"))
+                                "..", "..", "..", "generator"))
 
 from kicadgen import Component, Design, connect, custom_symbol, pin
 from kicadgen.core.sexpr import parse

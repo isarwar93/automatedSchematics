@@ -32,7 +32,7 @@ in [`scripts/README.md`](scripts/README.md).
 generator/   the kicadgen package (see generator/README.md)
 projects/    one folder per project (see projects/README.md)
 scripts/     helper scripts (see scripts/README.md)
-tests/       unittest suite
+scripts/test_scripts/tests/  unittest suite
 ```
 
 ## Read further

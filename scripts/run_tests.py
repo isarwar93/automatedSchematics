@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""run_tests.py - run all or only selected tests from ``tests/``.
+"""run_tests.py - run all or only selected tests from ``scripts/test_scripts/tests/``.
 
 Purpose: run the unittest suite of this repository, all at once or module
 by module (and single test cases), with automatic discovery, without
@@ -8,7 +8,7 @@ code 0 means every selected test passed, 1 means a failure or error.
 
 How to start it (from anywhere, paths are resolved against the repo):
 
-    python3 scripts/run_tests.py                          # run every test in tests/
+    python3 scripts/run_tests.py                          # run every test in scripts/test_scripts/tests/
     python3 scripts/run_tests.py test_model               # one module
     python3 scripts/run_tests.py test_model test_api      # several modules
     python3 scripts/run_tests.py model                    # 'test_' prefix optional
@@ -20,7 +20,7 @@ How to start it (from anywhere, paths are resolved against the repo):
 
 The thin-script rule applies: this file only maps names to unittest
 modules and drives ``unittest``; everything under test lives in
-``generator/kicadgen`` and ``tests/``.
+``generator/kicadgen`` and ``scripts/test_scripts/tests/``.
 """
 
 from __future__ import annotations
@@ -32,11 +32,11 @@ import unittest
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
-TESTS = ROOT / "tests"
+TESTS = ROOT / "scripts/test_scripts/tests"
 
 
 def test_modules() -> list[str]:
-    """Stems of the runnable test modules: tests/test_*.py."""
+    """Stems of the runnable test modules: scripts/test_scripts/tests/test_*.py."""
     return sorted(path.stem for path in TESTS.glob("test_*.py"))
 
 
@@ -75,7 +75,7 @@ def build_suite(selection: list[str]) -> unittest.TestSuite:
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(
         prog="run_tests.py",
-        description="Run all or selected tests from tests/ (unittest).",
+        description="Run all or selected tests from scripts/test_scripts/tests/ (unittest).",
     )
     parser.add_argument(
         "names", nargs="*", metavar="TEST",

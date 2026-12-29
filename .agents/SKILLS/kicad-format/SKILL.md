@@ -34,8 +34,8 @@ you normally do not hand-author.
 ## If it will not load
 
 Compare sheet header + uuid wiring byte for byte against writer output
-`generator/kicadgen/drawing/writer.py`; regenerate
-`python3 scripts/refresh_py_to_sch.py <slug>`; do not bump version
+`generator/the generator package/drawing/writer.py`; regenerate
+`the project build script <slug>`; do not bump version
 stamp. `.agents/SKILLS/kicad-cli/SKILL.md`.
 
 See
@@ -45,8 +45,8 @@ See
 # KiCad 9 schematic format notes
 
 Reference for hand-editing `.kicad_sch` files. Formats below were validated by
-loading and exporting with KiCad 9.0.8 (`kicad-cli`). The generator
-(`generator/kicadgen/drawing/writer.py`, run via `scripts/refresh_py_to_sch.py`) emits all of
+loading and exporting with KiCad KiCad 9 (`kicad-cli`). The generator
+(`generator/the generator package/drawing/writer.py`, run via `the project build script`) emits all of
 this correctly.
 
 ## Top level
@@ -85,7 +85,7 @@ this correctly.
 ## Embedded symbols
 
 Every `(lib_id...)` used by an instance must have a matching definition in
-`lib_symbols`. Copy it from `/usr/share/kicad/symbols/<Library>.kicad_sym` and
+`lib_symbols`. Copy it from `installed symbol libraries/<Library>.kicad_sym` and
 rename the outer symbol to the full `Library:Name`:
 
 ```lisp
@@ -254,7 +254,7 @@ at a point on an existing wire's span, split the wire at that point first:
 
 A junction in the middle of a single unsplit wire is not treated as a
 three-way connection and can split the net. The generator
-(`generator/kicadgen/drawing/writer.py`) avoids this by routing nets as labelled
+(`generator/the generator package/drawing/writer.py`) avoids this by routing nets as labelled
 pin stubs; if you hand-edit, split the wire yourself when you add the
 junction.
 
@@ -359,7 +359,7 @@ When editing text directly:
 
 1. Change one logical thing at a time.
 2. Never copy a `(uuid...)`; generate a fresh UUID v4.
-3. Re-run the generator (`python3 scripts/refresh_py_to_sch.py <slug>`) and
+3. Re-run the generator (`the project build script <slug>`) and
    `kicad-cli sch erc`.
 4. Re-export and look at the result.
 

@@ -1,38 +1,38 @@
 ---
 name: "kicad-paths"
-description: "KiCad 9.0.8 paths: symbol/footprint dirs, env vars (KICAD9_SYMBOL_DIR, KICAD9_FOOTPRINT_DIR, KICAD9_3DMODEL_DIR...), config files, symbol-dir resolution order, symbol search. "
+description: "KiCad KiCad 9 paths: symbol/footprint dirs, env vars (the symbol directory env var, the footprint directory env var, the 3D model directory env var...), config files, symbol-dir resolution order, symbol search. "
 ---
 
 # KiCad paths and configuration
 
-Default KiCad paths + env vars (KiCad 9.0.8, Linux). Full docs:
+Default KiCad paths + env vars (KiCad KiCad 9, Linux). Full docs:
 
 Condensed headless + symbol-dir resolution:
 Rule:  Index:
 
-## Local machine (verified KiCad 9.0.8)
+## Local machine (verified KiCad KiCad 9)
 
-- `kicad-cli` 9.0.8 at `/usr/bin/kicad-cli`
-- symbol libraries `/usr/share/kicad/symbols` (`.kicad_sym`); 223 libs
-- footprints `/usr/share/kicad/footprints` (`.pretty`)
-- no 3D models shipped; `KICAD9_3DMODEL_DIR` points at empty
-  `/usr/share/kicad/3dmodels`
+- `kicad-cli` KiCad 9 at `kicad-cli`
+- symbol libraries `installed symbol libraries` (`.kicad_sym`); 223 libs
+- footprints `installed footprint libraries` (`.pretty`)
+- no 3D models shipped; `the 3D model directory env var` points at empty
+  `installed 3D model libraries`
 - config `~/.config/kicad/9.0` (global library tables, per-tool settings,
   path storage/overrides).
 
 ## Headless symbol resolution
 
-`kicadgen.symbols.resolve.SymbolResolver` finds symbols + pins from
+`the generator package.symbols.resolve.SymbolResolver` finds symbols + pins from
 installed KiCad libraries. `kicad-cli` symbol path: set
-`KICAD9_SYMBOL_DIR` or install `kicad-symbols`.
-Symbol `lib_id` confirm via `scripts/search.sh`
+`the symbol directory env var` or install `kicad-symbols`.
+Symbol `lib_id` confirm via `the symbol search helper`
 (`.agents/SKILLS/schematic-authoring/SKILL.md`).
 
 ```sh
-scripts/search.sh --search esp
-scripts/search.sh --search "Device:R"
-scripts/search.sh --lib Device --search R
-scripts/search.sh --list-libs
+the symbol search helper --search esp
+the symbol search helper --search "Device:R"
+the symbol search helper --lib Device --search R
+the symbol search helper --list-libs
 ```
 
 kicad-cli cannot find symbols => library path. `.agents/SKILLS/kicad-cli/SKILL.md`.
@@ -48,21 +48,21 @@ Real libraries first. Project-local custom symbols in project namespace
 
 # Default KiCad paths
 
-Verified against KiCad 9.0.8 on this machine. Full reference:
+Verified against KiCad KiCad 9 on this machine. Full reference:
  and  in the repository.
 
 ## Built-in path variables (KiCad 9)
 
 | Variable | Value here |
 | --- | --- |
-| `KICAD9_SYMBOL_DIR` | `/usr/share/kicad/symbols` |
-| `KICAD9_FOOTPRINT_DIR` | `/usr/share/kicad/footprints` |
-| `KICAD9_3DMODEL_DIR` | `/usr/share/kicad/3dmodels` (empty; install `kicad-packages3D`) |
-| `KICAD9_TEMPLATE_DIR` | `/usr/share/kicad/template` |
+| `the symbol directory env var` | `installed symbol libraries` |
+| `the footprint directory env var` | `installed footprint libraries` |
+| `the 3D model directory env var` | `installed 3D model libraries` (empty; install `kicad-packages3D`) |
+| `the template directory env var` | `/usr/share/kicad/template` |
 | `KICAD9_3RD_PARTY` | `~/.local/share/kicad/9.0/3rdparty` |
-| `KICAD_USER_TEMPLATE_DIR` | `~/.local/share/kicad/9.0/template` |
-| `SPICE_LIB_DIR` | not defined by default |
-| `KIPRJMOD` | current project directory (automatic, cannot be overridden) |
+| `the user template directory env var` | `~/.local/share/kicad/9.0/template` |
+| `the SPICE lib dir env var` | not defined by default |
+| `the project directory env var` | current project directory (automatic, cannot be overridden) |
 
 - Older-versioned variables (`KICAD8_*`, `KICAD7_*`) and the unversioned
   aliases (`KICAD_SYMBOL_DIR`, `KICAD_FOOTPRINT_DIR`) fall back to the current
@@ -75,8 +75,8 @@ Verified against KiCad 9.0.8 on this machine. Full reference:
 ## System directories
 
 ```
-/usr/share/kicad/symbols      # 223 *.kicad_sym libraries
-/usr/share/kicad/footprints   # 15 724 *.pretty libraries
+installed symbol libraries      # 223 *.kicad_sym libraries
+installed footprint libraries   # the installed footprint libraries *.pretty libraries
 /usr/share/kicad/template     # project/page templates
 /usr/share/kicad/demos
 /usr/share/kicad/scripting
@@ -94,17 +94,17 @@ Verified against KiCad 9.0.8 on this machine. Full reference:
 - `kicad-cli sch …` needs no library tables: `lib_symbols` are embedded in the
   `.kicad_sch`. Library paths matter only when *generating* sheets from
   libraries or running `kicad-cli sym export svg`.
-- `generator/kicadgen/symbols/resolve.py` resolves the symbol directory in this
-  order: `KICAD9_SYMBOL_DIR` → `KICAD_SYMBOL_DIR` →
-  `/usr/share/kicad/symbols` → `~/.local/share/kicad/9.0/symbols`.
-  On a default install only the `/usr/share/kicad/symbols` fallback exists.
+- `generator/the generator package/symbols/resolve.py` resolves the symbol directory in this
+  order: `the symbol directory env var` → `KICAD_SYMBOL_DIR` →
+  `installed symbol libraries` → `~/.local/share/kicad/9.0/symbols`.
+  On a default install only the `installed symbol libraries` fallback exists.
 - Verify a library before hardcoding a `lib_id`:
   ```sh
-  ls /usr/share/kicad/symbols/Regulator_Linear.kicad_sym
+  ls installed symbol libraries/Regulator_Linear.kicad_sym
   ```
 - Redirect symbol resolution for a session:
   ```sh
-  KICAD9_SYMBOL_DIR=/path/to/my/libs python3 scripts/refresh_py_to_sch.py kitchen_analyzer
+  the symbol directory env var=/path/to/my/libs the project build script the project
   ```
 
 ---
@@ -115,14 +115,14 @@ The authoritative list of paths KiCad 9 uses, split into the three layers it
 actually resolves:
 
 1. [Path variables](#path-variables) (in-process substitutions like
-   `${KICAD9_SYMBOL_DIR}`)
+   `${the symbol directory env var}`)
 2. [System-wide directories](#system-wide-directories) (installed data)
 3. [Per-user directories](#per-user-directories) (config and writable data)
 
 Version note: KiCad defines one variable per major version
 (`KICAD7_*`, `KICAD8_*`, `KICAD9_*`). KiCad automatically resolves an older
 versioned variable to the current one, e.g. `${KICAD8_FOOTPRINT_DIR}` falls
-back to the `KICAD9_FOOTPRINT_DIR` value unless the old variable is explicitly
+back to the `the footprint directory env var` value unless the old variable is explicitly
 defined. The unversioned aliases (`KICAD_SYMBOL_DIR`, `KICAD_FOOTPRINT_DIR`)
 behave the same way and are what installed library tables use.
 
@@ -134,36 +134,36 @@ externally-set variables then show as read-only in the dialog.
 
 | Variable | Meaning | Default value on this machine | Package that ships it |
 | --- | --- | --- | --- |
-| `KICAD9_SYMBOL_DIR` | Standard symbol libraries | `/usr/share/kicad/symbols` | `kicad-symbols` |
-| `KICAD9_FOOTPRINT_DIR` | Standard footprint libraries | `/usr/share/kicad/footprints` | `kicad-footprints` |
-| `KICAD9_3DMODEL_DIR` | Standard 3D model libraries | `/usr/share/kicad/3dmodels` | none (empty) |
-| `KICAD9_TEMPLATE_DIR` | Standard project templates | `/usr/share/kicad/template` | `kicad-templates` |
+| `the symbol directory env var` | Standard symbol libraries | `installed symbol libraries` | `kicad-symbols` |
+| `the footprint directory env var` | Standard footprint libraries | `installed footprint libraries` | `kicad-footprints` |
+| `the 3D model directory env var` | Standard 3D model libraries | `installed 3D model libraries` | none (empty) |
+| `the template directory env var` | Standard project templates | `/usr/share/kicad/template` | `kicad-templates` |
 | `KICAD9_3RD_PARTY` | Downloads from the Plugin and Content Manager (plugins, libs, color themes) | `~/.local/share/kicad/9.0/3rdparty` | created on first use |
-| `KICAD_USER_TEMPLATE_DIR` | Personal project templates | `~/.local/share/kicad/9.0/template` | created on first use |
-| `SPICE_LIB_DIR` | Personal SPICE simulation model libraries | *not defined by default* |: |
-| `KIPRJMOD` | Absolute path of the current project directory | set automatically per project |: |
+| `the user template directory env var` | Personal project templates | `~/.local/share/kicad/9.0/template` | created on first use |
+| `the SPICE lib dir env var` | Personal SPICE simulation model libraries | *not defined by default* |: |
+| `the project directory env var` | Absolute path of the current project directory | set automatically per project |: |
 
 Notes:
 
-- `KIPRJMOD` is always defined internally and **cannot** be redefined in the
-  dialog or from the shell. `${KIPRJMOD}/lib/foo.net` is the idiomatic way to
+- `the project directory env var` is always defined internally and **cannot** be redefined in the
+  dialog or from the shell. `${the project directory env var}/lib/foo.net` is the idiomatic way to
   reference project-local files.
 - Paths set in the Configure Paths dialog are *internal* to KiCad; they are
   stored in `kicad_common.json`, not exported as real environment variables
   (see `kicad-config-files` below).
-- Headless scripts (this repo's `generator/kicadgen/symbols/resolve.py`,
-  `scripts/refresh_py_to_sch.py`) only see the process environment, so the effective
-  lookup order there is: `KICAD9_SYMBOL_DIR` → `KICAD_SYMBOL_DIR` →
-  `/usr/share/kicad/symbols` → `~/.local/share/kicad/9.0/symbols`.
-  Setting `KICAD9_SYMBOL_DIR` in your shell overrides the fallback order.
+- Headless scripts (this repo's `generator/the generator package/symbols/resolve.py`,
+  `the project build script`) only see the process environment, so the effective
+  lookup order there is: `the symbol directory env var` → `KICAD_SYMBOL_DIR` →
+  `installed symbol libraries` → `~/.local/share/kicad/9.0/symbols`.
+  Setting `the symbol directory env var` in your shell overrides the fallback order.
 
 ## System-wide directories
 
 Installed by the Debian/Ubuntu packages, read-only:
 
 ```
-/usr/share/kicad/symbols      # 223 libraries (*.kicad_sym): Device, Connector_*, Amplifier_Operational, …
-/usr/share/kicad/footprints   # 15 724 libraries (*.pretty): Resistor_SMD, Package_SO, Connector_*, …
+installed symbol libraries      # the installed libraries (*.kicad_sym): Device, Connector_*, Amplifier_Operational, …
+installed footprint libraries   # the installed footprint libraries libraries (*.pretty): Resistor_SMD, Package_SO, Connector_*, …
 /usr/share/kicad/template     # project + page-size templates (*.kicad_pro, *.kicad_wks)
 /usr/share/kicad/demos        # shipped example projects
 /usr/share/kicad/plugins
@@ -173,7 +173,7 @@ Installed by the Debian/Ubuntu packages, read-only:
 ```
 
 `3dmodels` is **not** shipped by this package set. Footprints carrying 3D model
-references (`${KICAD9_3DMODEL_DIR}/…`) will show without a model in the 3D
+references (`${the 3D model directory env var}/…`) will show without a model in the 3D
 viewer; install `kicad-packages3D` for them.
 
 ## Per-user directories
@@ -190,7 +190,7 @@ Two XDG roots, both versioned per KiCad release (`9.0`):
 ├── projects                  # where new projects are suggested by default
 ├── scripting
 ├── symbols
-└── template                  # = KICAD_USER_TEMPLATE_DIR
+└── template                  # = the user template directory env var
 ```
 
 ## Advanced environment variables
@@ -209,13 +209,13 @@ move anything; copy files manually.
 
 ```sh
 # Where does this KiCad keep symbols? (shell equivalent)
-kicad-cli sym export svg -s R -o /tmp/r-test /usr/share/kicad/symbols/Device.kicad_sym
+kicad-cli sym export svg -s R -o /tmp/r-test installed symbol libraries/Device.kicad_sym
 
 # Check a library exists before hardcoding a lib_id
-ls /usr/share/kicad/symbols/Regulator_Linear.kicad_sym
+ls installed symbol libraries/Regulator_Linear.kicad_sym
 
 # Run with a custom symbol location
-KICAD9_SYMBOL_DIR=/path/to/my/libs python3 scripts/refresh_py_to_sch.py kitchen_analyzer
+the symbol directory env var=/path/to/my/libs the project build script the project
 ```
 
 ---
@@ -246,8 +246,8 @@ root with `KICAD_CONFIG_HOME` (see `kicad-paths` advanced variables).
 | Path | Purpose |
 | --- | --- |
 | `kicad_common.json` | Settings shared by all tools. Holds the `environment` section where Configure Paths values are stored (`"environment": { "vars": null }` on a fresh install = no overrides) |
-| `sym-lib-table` | Global symbol library table: `.kicad_sym` libraries available to every project. Entries point at `${KICAD9_SYMBOL_DIR}` (223 libraries here) |
-| `fp-lib-table` | Global footprint library table: `.pretty` libraries. Entries point at `${KICAD9_FOOTPRINT_DIR}` (155 bundled library families) |
+| `sym-lib-table` | Global symbol library table: `.kicad_sym` libraries available to every project. Entries point at `${the symbol directory env var}` (the installed libraries here) |
+| `fp-lib-table` | Global footprint library table: `.pretty` libraries. Entries point at `${the footprint directory env var}` (155 bundled library families) |
 | `design-block-lib-table` | Global design-block library table (reusable schematic fragments, KiCad 9) |
 | `kicad.json` | Project-manager settings |
 | `eeschema.json` | Schematic editor settings |
@@ -271,13 +271,13 @@ project directory** next to `<project>.kicad_pro`:
 <project>/design-block-lib-table
 ```
 
-Project tables take priority and may use `$(KIPRJMOD)` to reference
+Project tables take priority and may use `$(the project directory env var)` to reference
 project-local libraries:
 
 ```lisp
 (sym_lib_table
   (version 7)
-  (lib (name "KitchenAnalyzer")(type "KiCad")(uri "${KIPRJMOD}/libs/KitchenAnalyzer.kicad_sym")(options "")(descr "Project-local modules"))
+  (lib (name "the project")(type "KiCad")(uri "${the project directory env var}/libs/the project.kicad_sym")(options "")(descr "Project-local modules"))
 )
 ```
 
@@ -295,19 +295,19 @@ project-local libraries:
    version's value unless explicitly defined.
 
 Practical consequence for this repo: scripts run outside KiCad only ever see
-(3). `generator/kicadgen/symbols/resolve.py` therefore checks `KICAD9_SYMBOL_DIR` /
+(3). `generator/the generator package/symbols/resolve.py` therefore checks `the symbol directory env var` /
 `KICAD_SYMBOL_DIR` in the process environment first, then falls back to
-`/usr/share/kicad/symbols` and `~/.local/share/kicad/9.0/symbols`.
+`installed symbol libraries` and `~/.local/share/kicad/9.0/symbols`.
 
 ## Headless relevance
 
 `kicad-cli` does **not** read the library tables for schematic work: generated
 `.kicad_sch` files embed every used symbol in their `lib_symbols` section, so
-ERC/netlist/SVG work with no tables and no `KICAD9_SYMBOL_DIR`. Library paths
+ERC/netlist/SVG work with no tables and no `the symbol directory env var`. Library paths
 only matter when:
 
-- generating sheets from library symbols (`kicadgen`, run via
-  `scripts/refresh_py_to_sch.py`),
+- generating sheets from library symbols (`the generator package`, run via
+  `the project build script`),
 - running `kicad-cli sym export svg …` against a `.kicad_sym` file.
 
 ## Do not edit by hand
@@ -322,7 +322,7 @@ tables (`sym-lib-table`, `fp-lib-table`) are hand-editable S-expressions.
 # Docs
 
 Reference documentation for this repository and the KiCad tooling it depends
-on. Verified against KiCad 9.0.8 on Linux (Debian packages `kicad`,
+on. Verified against KiCad KiCad 9 on Linux (Debian packages `kicad`,
 `kicad-libraries`, `kicad-symbols`, `kicad-footprints`, `kicad-templates`).
 
 | Doc | Contents |
@@ -333,20 +333,20 @@ on. Verified against KiCad 9.0.8 on Linux (Debian packages `kicad`,
 ## Where else to look
 
 - Agent starting point: `.agents/AGENTS.md`
-  - `.agents/SKILLS/`: individual agent skills (index `SKILLS/README.md`)
+  - `.agents/SKILLS/`: individual agent skills (index in `.agents/AGENTS.md`)
   - : condensed paths reference for headless work
   - : tested `kicad-cli` command reference
   - : `.kicad_sch` S-expression templates
 - Agent rules:  (`repo-integration`; `00-index` load order appended)
-- Spec examples: `projects/*.py`
+- Spec examples: `the project specs`
 
 ## Related tools on this machine
 
-- `kicad-cli 9.0.8` at `/usr/bin/kicad-cli`
-- 223 symbol libraries in `/usr/share/kicad/symbols` (`.kicad_sym`)
-- 15 724 footprint libraries in `/usr/share/kicad/footprints` (`.pretty`)
-- No `3dmodels` shipped by this package set (`KICAD9_3DMODEL_DIR` points at
-  `/usr/share/kicad/3dmodels`, which is empty)
+- `kicad-cli KiCad 9` at `kicad-cli`
+- 223 symbol libraries in `installed symbol libraries` (`.kicad_sym`)
+- the installed footprint libraries footprint libraries in `installed footprint libraries` (`.pretty`)
+- No `3dmodels` shipped by this package set (`the 3D model directory env var` points at
+  `installed 3D model libraries`, which is empty)
 
 ## Sources
 

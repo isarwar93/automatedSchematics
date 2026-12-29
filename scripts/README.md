@@ -58,11 +58,11 @@ Exit codes: 0 = specs written, 1 = error (missing schematic or sub-sheet).
 
 ## scripts/run_tests.py
 
-Run the unittest suite from `tests/`, all of it or selected modules and
+Run the unittest suite from `scripts/test_scripts/tests/`, all of it or selected modules and
 single test cases, with automatic discovery.
 
 ```bash
-./scripts/run_tests.py                          # every test in tests/
+./scripts/run_tests.py                          # every test in scripts/test_scripts/tests/
 ./scripts/run_tests.py test_model               # one module
 ./scripts/run_tests.py test_model test_sexpr    # several modules
 ./scripts/run_tests.py model                    # test_ prefix optional

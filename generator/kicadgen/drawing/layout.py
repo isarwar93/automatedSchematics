@@ -693,12 +693,20 @@ def place(circuit: Circuit, resolved: dict[str, SymbolDef],
         box_top = snap(snap(spec["y"]) + 13.97) if spec else None
         origins_i: list[float] = []
         bands_i: list[int] = []
+        # A declared frame can be wider than its content: center the
+        # block's sub-columns inside it instead of hugging the left edge.
+        # When the content is wider than the frame there is no room to
+        # center, so keep the left-anchored fallback (overflow runs right).
+        center_pad = 0.0
+        if box_w is not None:
+            content_w = sum(el + er for el, er in extents[bi])
+            center_pad = max(0.0, (box_w - content_w) / 2)
         for si, group in enumerate(block):
             ext_left, ext_right = extents[bi][si]
             if box_x is not None and si == 0:
-                # Fixed frame: the content's leftmost column hugs the
-                # frame's left edge; x is not adjusted for neighbours.
-                origin = box_x + ext_left
+                # Fixed frame: center the content group; x is not
+                # adjusted for neighbours.
+                origin = box_x + center_pad + ext_left
             elif last_origin is None:
                 origin = X0
             else:

@@ -5,9 +5,9 @@ description: "KiCad geometry and connectivity: 1.27 mm grid, exact pin transform
 
 # Geometry, connectivity, common failures
 
-From KiCad 9.0.8-tested `.agents/AGENTS.md`. Sheets are produced by
-`generator/kicadgen` over `projects/<slug>/<slug>.py` with
-`scripts/refresh_py_to_sch.py`; rules apply no matter how a sheet is
+From KiCad KiCad 9-tested `.agents/AGENTS.md`. Sheets are produced by
+`generator/the generator package` over `the project spec` with
+`the project build script`; rules apply no matter how a sheet is
 made. Rule form:  Layout
 detail: `.agents/SKILLS/layout-engine/SKILL.md`.
 
@@ -27,14 +27,14 @@ detail: `.agents/SKILLS/layout-engine/SKILL.md`.
 | 270      | (`X + py`, `Y + px`)   |
 
   Library symbols Y-up, schematic Y-down, hence negation. (Rule 45;
-  `generator/kicadgen/drawing/layout.py` `pin_projected`.) But specs
+  `generator/the generator package/drawing/layout.py` `pin_projected`.) But specs
   reference pins by name/number; never place by coordinate.
 - Wires attach at pin connection points exactly. One grid step away =
   open circuit; proximity is not connection.
 - Junctions sit at wire endpoints. A junction mid-span without splitting
   silently splits the net. Generator routes labelled pin stubs.
 - Every used symbol body embedded in `lib_symbols`; never reference a
-  `lib_id` not confirmed in `/usr/share/kicad/symbols` or sheet-defined.
+  `lib_id` not confirmed in `installed symbol libraries` or sheet-defined.
 - Add `power:PWR_FLAG` on any net powered from off-board, or ERC reports
   `power_pin_not_driven`.
 - Unconnected pins get no-connect markers, or ERC reports them.
@@ -60,15 +60,15 @@ detail: `.agents/SKILLS/layout-engine/SKILL.md`.
 | Overridden component on neighbour | `at=` picked blindly | natural column x + y, or clear previous frame |
 | SVG border/title block | drawing sheet included | `--exclude-drawing-sheet` |
 | Wrong SVG filename | multi-sheet | `<project>-<sheetname>.svg` |
-| kicad-cli cannot find symbols | library path | `KICAD9_SYMBOL_DIR` / install `kicad-symbols`. `.agents/SKILLS/kicad-paths/SKILL.md` |
+| kicad-cli cannot find symbols | library path | `the symbol directory env var` / install `kicad-symbols`. `.agents/SKILLS/kicad-paths/SKILL.md` |
 
 ---
 
 # Geometry, connectivity and common failures
 
-From the local, KiCad 9.0.8-tested skill
+From the local, KiCad KiCad 9-tested skill
 `.agents/AGENTS.md`. Sheets are produced by the generator
-(`generator/kicadgen`, run over `projects/*.py` with `scripts/refresh_py_to_sch.py`);
+(`generator/the generator package`, run over `the project specs` with `the project build script`);
 the rules below apply no matter how a sheet is produced.
 
 ## Grid and connection rules
@@ -93,7 +93,7 @@ the rules below apply no matter how a sheet is produced.
 - Junctures sit at wire endpoints. A junction dropped mid-span without
   splitting the wire silently splits the net.
 - Every used symbol body is embedded in `lib_symbols`; never reference a
-  `lib_id` that is not confirmed in `/usr/share/kicad/symbols` or defined
+  `lib_id` that is not confirmed in `installed symbol libraries` or defined
   in the sheet namespace.
 - Add a `power:PWR_FLAG` on any net powered from off-board, or ERC reports
   `power_pin_not_driven`.
@@ -108,7 +108,7 @@ kicad-cli sch export svg --exclude-drawing-sheet -o output/<slug>/<slug>-svg out
 pdftocairo -png -r 150 -singlefile output/<slug>/<slug>.pdf output/<slug>/<slug>
 ```
 
-Or run all the kicad-cli checks in one step: `python3 scripts/refresh_py_to_sch.py <slug> --export`.
+Or run all the kicad-cli checks in one step: `the project build script <slug> --export`.
 
 ERC checks nets, not readability: look at the render every time.
 
@@ -117,7 +117,7 @@ ERC checks nets, not readability: look at the render every time.
 | Symptom | Cause | Fix |
 | ------- | ----- | --- |
 | Failed to load schematic | bare custom paper `(paper <w> <h>)` | the parser wants the type first: `(paper "User" <w> <h>)` |
-| Failed to load schematic | malformed node, bad version stamp, wrong unit naming | regenerate with `python3 scripts/refresh_py_to_sch.py <slug>` and diff against what `generator/kicadgen/drawing/writer.py` emits; keep `(version 20250114) (generator "eeschema") (generator_version "9.0")` |
+| Failed to load schematic | malformed node, bad version stamp, wrong unit naming | regenerate with `the project build script <slug>` and diff against what `generator/the generator package/drawing/writer.py` emits; keep `(version 20250114) (generator "eeschema") (generator_version "9.0")` |
 | ERC pin_not_connected although a wire ends there | off-grid or rounding mismatch | snap to 1.27 mm grid, recompute pin coordinates |
 | ERC label_dangling | label off a wire or pin endpoint | place the label exactly on the anchor |
 | ERC power_pin_not_driven | power input with no driver | add `power:PWR_FLAG` on the net |
@@ -129,4 +129,4 @@ ERC checks nets, not readability: look at the render every time.
 | Overridden component lands on a neighbour | `at=(x, y)` picked without checking the natural spot | keep the natural column x and move in y, or clear the previous block's frame; the frame wraps the override but never moves neighbours |
 | SVG shows border/title block | drawing sheet included | add `--exclude-drawing-sheet` |
 | Wrong SVG filename | multi-sheet project | output is `<project>-<sheetname>.svg` |
-| kicad-cli cannot find symbols | library path | set `KICAD9_SYMBOL_DIR` or install `kicad-symbols` |
+| kicad-cli cannot find symbols | library path | set `the symbol directory env var` or install `kicad-symbols` |
