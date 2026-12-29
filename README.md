@@ -46,3 +46,7 @@ scripts/test_scripts/tests/  unittest suite
   pass, reverse pass, tests, symbol-library search.
 - [`.agents/AGENTS.md`](.agents/AGENTS.md) — agent starting point;
   self-contained skills in [`.agents/SKILLS/`](.agents/SKILLS).
+# automatedSchematics
+Python-based KiCad schematic generator. 
+
+The generator works both ways: schematics can be converted into Python-based code, and Python-based code can be converted into schematics.
